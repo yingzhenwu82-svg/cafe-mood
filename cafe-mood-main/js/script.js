@@ -1,4 +1,5 @@
 let cafes = [];
+let moodCafes = null;
 
 let favorites = JSON.parse(
     localStorage.getItem("cafeFavorites") || "[]"
@@ -10,12 +11,16 @@ let currentMood = "";
 let currentModalCafeId = null;
 
 function hasValidInfo(value) {
-    return typeof value === "string" && value.trim() !== "" && value.trim() !== "未標示";
+    return typeof value === "string" &&
+        value.trim() !== "" &&
+        value.trim() !== "未標示";
 }
 
 function cleanDisplayText(text) {
     if (typeof text !== "string") return "";
+
     let cleaned = text.replace(/(\.\.\.|…)+$/g, "").trim();
+
     if (cleaned && !/[。！？!）)」』]$/.test(cleaned)) {
         const lastPunct = Math.max(
             cleaned.lastIndexOf("，"),
@@ -24,27 +29,26 @@ function cleanDisplayText(text) {
             cleaned.lastIndexOf("？"),
             cleaned.lastIndexOf("、")
         );
+
         if (lastPunct >= 15) {
             cleaned = cleaned.slice(0, lastPunct);
         }
     }
+
     if (cleaned && !/[。！？!]$/.test(cleaned)) {
         cleaned += "。";
     }
+
     return cleaned;
 }
 
 function getCafeTags(cafe) {
     const tags = [];
-    if (hasValidInfo(cafe.area)) {
-        tags.push(cafe.area.trim());
-    }
-    if (hasValidInfo(cafe.time_limit)) {
-        tags.push(cafe.time_limit.trim());
-    }
-    if (hasValidInfo(cafe.outlet)) {
-        tags.push(cafe.outlet.trim());
-    }
+
+    if (hasValidInfo(cafe.area)) tags.push(cafe.area.trim());
+    if (hasValidInfo(cafe.time_limit)) tags.push(cafe.time_limit.trim());
+    if (hasValidInfo(cafe.outlet)) tags.push(cafe.outlet.trim());
+
     return tags;
 }
 
@@ -52,6 +56,7 @@ function getCafeImages(cafe) {
     if (Array.isArray(cafe.images) && cafe.images.length > 0) {
         return [...new Set(cafe.images.filter(Boolean))];
     }
+
     return cafe.image ? [cafe.image] : [];
 }
 
@@ -59,7 +64,9 @@ function renderCafes() {
     const cafeList = document.getElementById("cafeList");
     if (!cafeList) return;
 
-    const filteredCafes = cafes.filter(cafe => {
+    const sourceCafes = moodCafes !== null ? moodCafes : cafes;
+
+    const filteredCafes = sourceCafes.filter(cafe => {
         const matchArea =
             currentArea === "all" || cafe.area === currentArea;
 
@@ -67,11 +74,7 @@ function renderCafes() {
             (cafe.name && cafe.name.includes(currentKeyword)) ||
             (cafe.area && cafe.area.includes(currentKeyword));
 
-        const matchMood =
-            currentMood === "" ||
-            (Array.isArray(cafe.moods) && cafe.moods.includes(currentMood));
-
-        return matchArea && matchKeyword && matchMood;
+        return matchArea && matchKeyword;
     });
 
     if (filteredCafes.length === 0) {
@@ -88,21 +91,15 @@ function renderCafes() {
 
                 <div class="cafe-info">
                     <p class="cafe-area">${tagsText}</p>
-
                     <h3>${cafe.name || ""}</h3>
-
                     <p>${cleanDisplayText(cafe.description || "")}</p>
 
                     <div class="cafe-actions">
-                        <button
-                            class="favorite-btn"
-                            data-id="${cafe.id}">
+                        <button class="favorite-btn" data-id="${cafe.id}">
                             ${favorites.includes(cafe.id) ? "♥ 已收藏" : "♡ 收藏"}
                         </button>
 
-                        <button
-                            class="detail-btn"
-                            data-id="${cafe.id}">
+                        <button class="detail-btn" data-id="${cafe.id}">
                             查看詳情 →
                         </button>
                     </div>
@@ -148,10 +145,7 @@ function toggleFavorite(cafeId) {
         favorites.push(cafeId);
     }
 
-    localStorage.setItem(
-        "cafeFavorites",
-        JSON.stringify(favorites)
-    );
+    localStorage.setItem("cafeFavorites", JSON.stringify(favorites));
 
     renderCafes();
     renderFavorites();
@@ -159,6 +153,7 @@ function toggleFavorite(cafeId) {
 }
 
 const cafeListEl = document.getElementById("cafeList");
+
 if (cafeListEl) {
     cafeListEl.addEventListener("click", event => {
         const favoriteButton = event.target.closest(".favorite-btn");
@@ -219,18 +214,11 @@ function renderFavorites() {
                 </div>
 
                 <div class="fav-actions">
-                    <button
-                        type="button"
-                        class="fav-detail-btn"
-                        data-id="${cafe.id}"
-                    >
+                    <button type="button" class="fav-detail-btn" data-id="${cafe.id}">
                         完整資訊
                     </button>
-                    <button
-                        type="button"
-                        class="fav-remove-btn"
-                        data-id="${cafe.id}"
-                    >
+
+                    <button type="button" class="fav-remove-btn" data-id="${cafe.id}">
                         移除
                     </button>
                 </div>
@@ -240,6 +228,7 @@ function renderFavorites() {
 }
 
 const favoriteListEl = document.getElementById("favoriteList");
+
 if (favoriteListEl) {
     favoriteListEl.addEventListener("click", event => {
         const removeButton = event.target.closest(".fav-remove-btn");
@@ -272,6 +261,7 @@ function setModalOptionalRow(spanId, value) {
     if (!spanEl) return;
 
     const rowEl = spanEl.closest("p") || spanEl;
+
     if (hasValidInfo(value)) {
         spanEl.textContent = value.trim();
         rowEl.style.display = "";
@@ -300,13 +290,13 @@ function renderModalGallery(cafe) {
     }
 
     galleryStrip.style.display = "flex";
+
     galleryStrip.innerHTML = imgs.map((url, idx) => `
         <button
             type="button"
             class="modal-thumb-btn ${idx === 0 ? "active" : ""}"
             data-src="${url}"
-            aria-label="查看第 ${idx + 1} 張照片"
-        >
+            aria-label="查看第 ${idx + 1} 張照片">
             <img src="${url}" alt="${cafe.name || ""} 照片 ${idx + 1}">
         </button>
     `).join("");
@@ -315,11 +305,13 @@ function renderModalGallery(cafe) {
 function renderModalHighlights(cafe) {
     const container = document.getElementById("modalHighlightsSection");
     const listEl = document.getElementById("modalHighlightsList");
+
     if (!container || !listEl) return;
 
     const rawHighlights = Array.isArray(cafe.highlights)
         ? cafe.highlights.filter(hasValidInfo).map(t => t.trim())
         : [];
+
     const highlights = [...new Set(rawHighlights)];
 
     if (highlights.length === 0) {
@@ -337,6 +329,7 @@ function renderModalHighlights(cafe) {
 function renderModalMenuHighlights(cafe) {
     const container = document.getElementById("modalMenuSection");
     const listEl = document.getElementById("modalMenuList");
+
     if (!container || !listEl) return;
 
     const highlightSet = new Set(
@@ -349,13 +342,17 @@ function renderModalMenuHighlights(cafe) {
     if (Array.isArray(cafe.menu_highlights)) {
         for (const m of cafe.menu_highlights) {
             if (!m || !hasValidInfo(m.item)) continue;
+
             const itemName = m.item.trim();
             if (seenNames.has(itemName)) continue;
 
             const rawNote = hasValidInfo(m.note) ? m.note.trim() : "";
-            const cleanNote = (rawNote === "文章提及特色" || rawNote === "內文推薦" || rawNote === itemName)
-                ? ""
-                : rawNote;
+
+            const cleanNote = (
+                rawNote === "文章提及特色" ||
+                rawNote === "內文推薦" ||
+                rawNote === itemName
+            ) ? "" : rawNote;
 
             if (highlightSet.has(itemName) && !cleanNote) continue;
 
@@ -371,6 +368,7 @@ function renderModalMenuHighlights(cafe) {
     }
 
     container.style.display = "";
+
     listEl.innerHTML = menuItems.map(m => `
         <li class="modal-menu-item">
             <span class="modal-menu-name">${m.item}</span>
@@ -380,6 +378,7 @@ function renderModalMenuHighlights(cafe) {
 }
 
 const modalGalleryEl = document.getElementById("modalGallery");
+
 if (modalGalleryEl) {
     modalGalleryEl.addEventListener("click", event => {
         const btn = event.target.closest(".modal-thumb-btn");
@@ -387,6 +386,7 @@ if (modalGalleryEl) {
 
         const nextSrc = btn.dataset.src;
         const modalImage = document.getElementById("modalImage");
+
         if (modalImage && nextSrc) {
             modalImage.src = nextSrc;
         }
@@ -407,16 +407,19 @@ function openCafeModal(cafeId) {
 
     document.getElementById("modalArea").textContent = cafe.area || "";
     document.getElementById("modalName").textContent = cafe.name || "";
+
     document.getElementById("modalDescription").textContent =
         cleanDisplayText(cafe.full_description || cafe.description || "");
+
     document.getElementById("modalAddress").textContent = cafe.address || "";
     document.getElementById("modalHours").textContent = cafe.hours || "";
-    document.getElementById("modalMood").textContent = Array.isArray(cafe.moods)
-        ? cafe.moods.join("、")
-        : "";
+
+    document.getElementById("modalMood").textContent =
+        Array.isArray(cafe.moods) ? cafe.moods.join("、") : "";
 
     setModalOptionalRow("modalTimeLimit", cafe.time_limit);
     setModalOptionalRow("modalOutlet", cafe.outlet);
+
     renderModalHighlights(cafe);
     renderModalMenuHighlights(cafe);
 
@@ -428,6 +431,7 @@ function openCafeModal(cafeId) {
 
 function closeCafeModal() {
     if (!cafeModal) return;
+
     cafeModal.classList.remove("show");
     document.body.style.overflow = "";
     currentModalCafeId = null;
@@ -437,11 +441,9 @@ function updateModalFavorite(cafeId) {
     const button = document.getElementById("modalFavorite");
     if (!button) return;
 
-    if (favorites.includes(cafeId)) {
-        button.textContent = "♥ 已收藏";
-    } else {
-        button.textContent = "♡ 收藏咖啡廳";
-    }
+    button.textContent = favorites.includes(cafeId)
+        ? "♥ 已收藏"
+        : "♡ 收藏咖啡廳";
 }
 
 if (closeModalButton) {
@@ -457,12 +459,17 @@ if (cafeModal) {
 }
 
 document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && cafeModal && cafeModal.classList.contains("show")) {
+    if (
+        event.key === "Escape" &&
+        cafeModal &&
+        cafeModal.classList.contains("show")
+    ) {
         closeCafeModal();
     }
 });
 
 const modalFavoriteBtn = document.getElementById("modalFavorite");
+
 if (modalFavoriteBtn) {
     modalFavoriteBtn.addEventListener("click", () => {
         if (currentModalCafeId !== null) {
@@ -471,12 +478,23 @@ if (modalFavoriteBtn) {
     });
 }
 
+// 使用 Flask API 取得心情推薦資料
 const moodCards = document.querySelectorAll(".mood-card");
 
-moodCards.forEach(card => {
-    card.addEventListener("click", () => {
-        const heading = card.querySelector("h3");
-        currentMood = heading ? heading.textContent.trim() : "";
+async function loadMoodCafes(mood) {
+    const cafeList = document.getElementById("cafeList");
+
+    try {
+        const response = await fetch(
+            `/api/moods?type=${encodeURIComponent(mood)}`
+        );
+
+        if (!response.ok) {
+            throw new Error(`HTTP 狀態碼：${response.status}`);
+        }
+
+        moodCafes = await response.json();
+        currentMood = mood;
         currentArea = "all";
         currentKeyword = "";
 
@@ -494,29 +512,54 @@ moodCards.forEach(card => {
         renderCafes();
 
         const exploreSection = document.getElementById("explore");
+
         if (exploreSection) {
             exploreSection.scrollIntoView({
                 behavior: "smooth"
             });
         }
+
+    } catch (error) {
+        console.error("心情推薦載入失敗：", error);
+
+        if (cafeList) {
+            cafeList.innerHTML =
+                "<p>推薦資料載入失敗，請稍後再試。</p>";
+        }
+    }
+}
+
+moodCards.forEach(card => {
+    card.addEventListener("click", () => {
+        const heading = card.querySelector("h3");
+        const mood = heading ? heading.textContent.trim() : "";
+
+        loadMoodCafes(mood);
     });
 });
 
+// 從 Flask API 載入全部咖啡廳資料
 async function initCafes() {
     const cafeList = document.getElementById("cafeList");
+
     try {
-        const response = await fetch("./data/cafes.json");
+        const response = await fetch("/api/cafes");
+
         if (!response.ok) {
             throw new Error(`HTTP 狀態碼：${response.status}`);
         }
+
         cafes = await response.json();
+
         renderCafes();
         renderFavorites();
+
     } catch (error) {
-        console.error("載入 cafes.json 失敗：", error);
+        console.error("載入 Flask API 失敗：", error);
+
         if (cafeList) {
             cafeList.innerHTML =
-                "<p>無法載入咖啡廳資料，請確認已透過本機伺服器開啟網頁。</p>";
+                "<p>無法載入咖啡廳資料，請確認 Flask 伺服器是否正常運作。</p>";
         }
     }
 }
